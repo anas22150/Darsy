@@ -24,3 +24,9 @@ icon = "assets/icon.png"
 # Keep the existing application ID so Android upgrades can retain app-private data.
 package_name = "com.anosy44.walaaschool"
 target_arch = ["arm64-v8a"]
+
+gradle_dependencies = '''
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-ktx:1.10.1")
+    implementation("com.google.android.material:material:1.12.0")
+'''
