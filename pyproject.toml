@@ -1,7 +1,7 @@
 [project]
-name = "walaa-school"
-version = "1.0.0"
-description = "Walaa School Manager"
+name = "darsy-print"
+version = "1.2.0"
+description = "Darsy-Print | Walaa School Manager and Printing"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "flet==1.1.2",
@@ -14,12 +14,12 @@ dependencies = [
 
 [tool.flet]
 org = "com.anosy44"
-product = "WalaaSchool"
+product = "Darsy-Print"
 
 [tool.flet.app]
 path = "."
 
 [tool.flet.android]
+# Keep the existing application ID so Android upgrades can retain app-private data.
 package_name = "com.anosy44.walaaschool"
 target_arch = ["arm64-v8a"]
-
