@@ -18,6 +18,7 @@ product = "Darsy-Print"
 
 [tool.flet.app]
 path = "."
+icon = "assets/icon.png"
 
 [tool.flet.android]
 # Keep the existing application ID so Android upgrades can retain app-private data.
