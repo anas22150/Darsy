@@ -7,6 +7,7 @@ import flet as ft
 import qrcode
 from PIL import Image
 from datetime import datetime
+from urllib.parse import quote
 from database import DatabaseManager
 from utils import ar, MONTHS, get_target_month
 from pdf_generator import generate_qr_pdf
@@ -34,7 +35,7 @@ def make_qr_data_url(data, size=280):
     return f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"
 
 def main(page: ft.Page):
-    page.title = "أبلة ولاء | إدارة السنتر"
+    page.title = "Darsy-Print | إدارة الطلاب والطباعة"
     page.bgcolor = BG
     page.padding = 0
     page.rtl = True
@@ -961,6 +962,41 @@ def main(page: ft.Page):
             result_box.visible = True
             page.update()
 
+        async def open_native_print(e):
+            selected_grade = grade_dd.value or "كل الفصول"
+            if selected_grade == "كل الصفوف":
+                selected_grade = "كل الفصول"
+            target_url = f"darsyprint://print?grade={quote(str(selected_grade), safe='')}"
+            try:
+                await ft.UrlLauncher().launch_url(
+                    target_url,
+                    mode=ft.LaunchMode.EXTERNAL_APPLICATION,
+                )
+            except Exception as ex:
+                result.value = ar(f"تعذر فتح مركز الطباعة: {ex}")
+                result.color = RED
+                result_box.bgcolor = "#FEF2F2"
+                result_box.visible = True
+                page.update()
+
+        direct_print_button = ft.Button(
+            content=ft.Row([
+                ft.Icon(ft.Icons.PRINT, color="white"),
+                ft.Text(ar("فتح مركز الطباعة المباشرة"), color="white", weight=ft.FontWeight.BOLD),
+            ], alignment=ft.MainAxisAlignment.CENTER, spacing=9),
+            bgcolor=BLUE, color="white", height=54, expand=True,
+            on_click=open_native_print,
+            style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=14)),
+        )
+        native_print_card = ft.Container(
+            content=ft.Column([
+                section_label("3", "طباعة ملفات PDF والصور", "اطبع عدة ملفات مع معاينة الصفحات وإعدادات الطابعة الأصلية"),
+                ft.Text(ar("سيُضاف اسم الفصل أسفل كل صفحة وعلامة «أبله ولاء جمعه» بشفافية خفيفة دون تغيير الملف الأصلي."), size=11, color=TEXT_MUTED),
+                direct_print_button,
+            ], spacing=12),
+            bgcolor=CARD_BG, padding=16, border_radius=18,
+        )
+
         generate_button = ft.Button(
             content=ft.Row([ft.Icon(ft.Icons.PICTURE_AS_PDF, color="white"),
                             ft.Text(ar("إنشاء ملف PDF الآن"), color="white", weight=ft.FontWeight.BOLD)],
@@ -1013,7 +1049,7 @@ def main(page: ft.Page):
             controls=[
                 make_header("إنشاء وطباعة PDF", PINK, back=lambda e: show_home()),
                 ft.Container(content=ft.Column([
-                    intro, filter_card, layout_card, generate_button, result_box,
+                    intro, filter_card, layout_card, native_print_card, generate_button, result_box,
                     ft.Row([ft.Icon(ft.Icons.LIGHTBULB_OUTLINE, size=16, color=AMBER),
                             ft.Text(ar("سيتم حفظ الملف تلقائيًا في مجلد التنزيلات إذا كان متاحًا."), size=10, color=TEXT_MUTED)], spacing=7),
                 ], spacing=14, scroll=ft.ScrollMode.AUTO, expand=True), padding=16, expand=True),
