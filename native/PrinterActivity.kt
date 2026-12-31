@@ -39,6 +39,7 @@ import kotlin.math.min
 
 class PrinterActivity : ComponentActivity() {
     private lateinit var status: TextView
+    private lateinit var classInfo: TextView
     private lateinit var printerList: LinearLayout
     private lateinit var printButton: Button
     private lateinit var settingsSummary: TextView
@@ -101,11 +102,19 @@ class PrinterActivity : ComponentActivity() {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         val subtitle = TextView(this).apply {
-            text = "الفصل: $classLabel  •  اختاري الملفات وحددي الصفحات واطبعي بسهولة ✨"
+            text = "اختاري الملفات وحددي الصفحات واطبعي بسهولة ✨"
             textSize = 15f
             setTextColor(Color.rgb(79, 105, 130))
             gravity = Gravity.CENTER
-            setPadding(0, 4, 0, 22)
+            setPadding(0, 4, 0, 10)
+        }
+        classInfo = TextView(this).apply {
+            text = "الفصل المحدد: $classLabel"
+            textSize = 14f
+            setTextColor(Color.rgb(18, 97, 160))
+            gravity = Gravity.CENTER
+            setPadding(8, 8, 8, 14)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -167,6 +176,7 @@ class PrinterActivity : ComponentActivity() {
         card.addView(scan)
         body.addView(header)
         body.addView(subtitle)
+        body.addView(classInfo)
         body.addView(card)
         body.addView(choose, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
         previewCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 14, 14, 14); background = roundedBackground(Color.WHITE, 20, Color.rgb(225,232,245), 1); visibility = View.GONE; elevation = 3f }
@@ -642,7 +652,8 @@ class PrinterActivity : ComponentActivity() {
         if (intent == null) return
         if (intent.data?.scheme == "darsyprint") {
             classLabel = intent.data?.getQueryParameter("grade")?.takeIf { it.isNotBlank() } ?: "كل الفصول"
-            status.text = "الفصل المحدد: $classLabel\\nاختر ملفات PDF أو الصور، وسيُضاف اسم الفصل والعلامة المائية تلقائيًا."
+            classInfo.text = "الفصل المحدد: $classLabel"
+            status.text = "اختر ملفات PDF أو الصور، وسيُضاف اسم الفصل والعلامة المائية تلقائيًا."
             return
         }
         val uri: Uri? = when (intent.action) {
