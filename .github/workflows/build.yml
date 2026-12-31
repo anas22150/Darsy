@@ -1,9 +1,9 @@
-name: Darsy Android APK
+name: Printaya Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [main, master, integration-source]
 
 permissions:
   contents: read
@@ -71,13 +71,13 @@ jobs:
             find darsy_source/build -maxdepth 5 -type f || true
             exit 1
           fi
-          cp "$APK" final_apk/Darsy.apk
+          cp "$APK" final_apk/Printaya-v1.2.apk
           ls -lh final_apk/Darsy.apk
 
       - name: Upload Darsy APK
         uses: actions/upload-artifact@v4
         with:
-          name: Darsy-APK
+          name: Printaya-v1.2-APK
           path: final_apk/Darsy.apk
           if-no-files-found: error
           
