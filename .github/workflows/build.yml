@@ -48,11 +48,22 @@ jobs:
           python -m pip install -r requirements.txt cairosvg
           python -c "import cairosvg; cairosvg.svg2png(url='assets/darsy_print_logo.svg', write_to='assets/icon.png', output_width=512, output_height=512)"
 
+      - name: Prepare Flet template with native Print activity
+        run: |
+          set -euo pipefail
+          curl -fL "https://github.com/flet-dev/flet/releases/download/v1.1.2/flet-build-template.zip" -o /tmp/flet-build-template.zip
+          mkdir -p /tmp/darsy-flet-template
+          unzip -q /tmp/flet-build-template.zip -d /tmp/darsy-flet-template
+          python scripts/prepare_android_template.py /tmp/darsy-flet-template
+          TEMPLATE_DIR="$(find /tmp/darsy-flet-template -name cookiecutter.json -type f -printf '%h\\n' | head -n 1)"
+          test -n "$TEMPLATE_DIR"
+          echo "FLET_TEMPLATE=$TEMPLATE_DIR" >> "$GITHUB_ENV"
+
       - name: Build APK
         env:
           CI: "true"
           FLET_CLI_NO_RICH_OUTPUT: "1"
-        run: flet build apk --verbose
+        run: flet build apk --template "$FLET_TEMPLATE" --verbose
 
       - name: Prepare APK
         run: |
