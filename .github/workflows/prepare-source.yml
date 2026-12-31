@@ -1,5 +1,6 @@
 name: Prepare Darsy source for integration
 on:
+  workflow_dispatch:
   push:
     branches: [integration-source]
 permissions:
