@@ -55,7 +55,7 @@ jobs:
           mkdir -p /tmp/darsy-flet-template
           unzip -q /tmp/flet-build-template.zip -d /tmp/darsy-flet-template
           python scripts/prepare_android_template.py /tmp/darsy-flet-template
-          TEMPLATE_DIR="$(find /tmp/darsy-flet-template -name cookiecutter.json -type f -printf '%h\\n' | head -n 1)"
+          TEMPLATE_DIR="$(dirname "$(find /tmp/darsy-flet-template -name cookiecutter.json -type f -print -quit)")"
           test -n "$TEMPLATE_DIR"
           echo "FLET_TEMPLATE=$TEMPLATE_DIR" >> "$GITHUB_ENV"
 
