@@ -48,7 +48,12 @@ def main() -> None:
     printer_activity = main_activity.with_name("PrinterActivity.kt")
     printer_activity.write_text(kotlin, encoding="utf-8")
 
-    android_main = main_activity.parents[2]
+    android_main = next(
+        (parent for parent in main_activity.parents if (parent / "AndroidManifest.xml").is_file()),
+        None,
+    )
+    if android_main is None:
+        raise SystemExit("Could not locate Android app src/main directory from MainActivity.kt")
     manifest_path = android_main / "AndroidManifest.xml"
     if not manifest_path.is_file():
         raise SystemExit(f"Android manifest not found: {manifest_path}")
