@@ -34,7 +34,7 @@ def make_qr_data_url(data, size=280):
     return f"data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"
 
 def main(page: ft.Page):
-    page.title = "أبلة ولاء | إدارة السنتر"
+    page.title = "Printaya | إدارة وطباعة أبلة ولاء"
     page.bgcolor = BG
     page.padding = 0
     page.rtl = True
@@ -111,7 +111,7 @@ def main(page: ft.Page):
                     width=92, height=92, bgcolor=PINK, border_radius=28,
                     alignment=ft.Alignment(0, 0),
                 ),
-                ft.Container(height=8), ft.Text(ar("مدير درس أبلة ولاء"), size=27, weight=ft.FontWeight.BOLD, color=TEXT_DARK),
+                ft.Container(height=8), ft.Text(ar("Printaya | إدارة أبلة ولاء"), size=27, weight=ft.FontWeight.BOLD, color=TEXT_DARK),
                 ft.Text(ar("إدارة أسهل • متابعة أدق • نتائج أفضل"), size=13, color=TEXT_MUTED),
                 ft.Container(height=16), pw, err, ft.Container(height=8),
                 ft.Button(content=ft.Text(ar("دخول"), size=18, color="white"), bgcolor=PINK, width=350, height=55, on_click=do_login, style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=12))),
@@ -239,7 +239,7 @@ def main(page: ft.Page):
         export_btn = ft.Container(content=ft.Column([ft.Icon(ft.Icons.DOWNLOAD, size=24, color="white"), ft.Text(ar("تصدير .db"), size=13, color="white", weight=ft.FontWeight.BOLD)], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=4), bgcolor=GREEN, padding=14, border_radius=14, expand=True, on_click=do_export, ink=True)
 
         page.views.append(ft.View(route="/home", bgcolor=BG, padding=0, controls=[
-            make_header("مدير درس أبلة ولاء", PINK, actions=[
+            make_header("Printaya | إدارة أبلة ولاء", PINK, actions=[
                 ft.IconButton(ft.Icons.TUNE, icon_color="white", tooltip=ar("الإعدادات"), on_click=lambda e: show_settings()),
                 ft.IconButton(ft.Icons.EXIT_TO_APP, icon_color="white", on_click=lambda e: show_login())
             ]),
