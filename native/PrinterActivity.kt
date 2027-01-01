@@ -967,7 +967,7 @@ class PrinterActivity : ComponentActivity() {
                                 val p3 = load(offset + 2)
                                 val p4 = load(offset + 3)
                                 val front = composeHalfSheet(p1, p3)
-                                val back = composeHalfSheet(p2, p4)
+                                val back = composeHalfSheet(p4, p2)
                                 val correctedBack = orientSmartExamBack(back)
                                 try {
                                     sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
