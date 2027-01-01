@@ -1,0 +1,61 @@
+name: Build Darsy-Print Windows v1.2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "desktop_main.py"
+      - ".github/workflows/build-windows.yml"
+      - "main.py"
+      - "database.py"
+      - "utils.py"
+      - "pdf_generator.py"
+      - "requirements.txt"
+    branches: [desktop-windows]
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout isolated desktop branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build Windows application
+        env:
+          FLET_CLI_NO_RICH_OUTPUT: "1"
+        run: flet build windows --module-name desktop_main --verbose
+
+      - name: Verify Windows build output
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path build -Filter *.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "Windows executable was not generated." }
+          Write-Host "Windows executable: $($exe.FullName)"
+
+      - name: Upload Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darsy-Print-Windows-v1.2
+          path: build/windows
+          if-no-files-found: error
+          retention-days: 30
