@@ -810,12 +810,9 @@ class PrinterActivity : ComponentActivity() {
         val cellWidth = 1754
         fun drawCell(page: Bitmap?, x: Int) {
             if (page == null || page.isRecycled) return
-            val scale = min(cellWidth.toFloat() / page.width, 2480f / page.height)
-            val w = (page.width * scale).toInt()
-            val h = (page.height * scale).toInt()
-            val left = x + (cellWidth - w) / 2
-            val top = (2480 - h) / 2
-            canvas.drawBitmap(page, null, Rect(left, top, left + w, top + h), paint)
+            // Each student gets one fixed half-sheet cell. Do not center or
+            // shrink a copy according to its own content bounds.
+            canvas.drawBitmap(page, null, Rect(x, 0, x + cellWidth, 2480), paint)
         }
         drawCell(left, 0)
         drawCell(right, cellWidth)
@@ -927,14 +924,14 @@ class PrinterActivity : ComponentActivity() {
                         while (student < copies) {
                             val firstPage = BitmapFactory.decodeFile(sourcePages[0].absolutePath) ?: error("تعذر قراءة الصفحة الأولى")
                             val secondPage = if (pageCount == 2) BitmapFactory.decodeFile(sourcePages[1].absolutePath) ?: error("تعذر قراءة الصفحة الثانية") else null
-                            val composedFront = composeHalfSheet(firstPage, firstPage)
-                            val front = addSmartFrontSideMargins(composedFront)
+                            val front = composeHalfSheet(firstPage, firstPage)
                             val back = composeHalfSheet(secondPage, secondPage)
                             val correctedBack = orientSmartExamBack(back)
                             try {
+                                // Use identical full-page raster scaling on both duplex sides.
                                 sendBitmapAsPcl(output, front, darknessThreshold, true, scaledToPage = true); sent++
-                                sendBitmapAsPcl(output, correctedBack, darknessThreshold, true); sent++
-                            } finally { composedFront.recycle(); front.recycle(); back.recycle(); correctedBack.recycle(); firstPage.recycle(); secondPage?.recycle() }
+                                sendBitmapAsPcl(output, correctedBack, darknessThreshold, true, scaledToPage = true); sent++
+                            } finally { front.recycle(); back.recycle(); correctedBack.recycle(); firstPage.recycle(); secondPage?.recycle() }
                             student += 2
                             pauseBetweenPages(sent, totalSides)
                         }
