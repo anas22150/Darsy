@@ -63,6 +63,7 @@ class PrinterActivity : ComponentActivity() {
     private val pdfPageRanges = mutableMapOf<String, IntRange>()
     private var selectedName: String = "document"
     private var classLabel: String = "كل الفصول"
+    private var overlayName: String = ""
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             selectedUris.clear()
@@ -149,6 +150,11 @@ class PrinterActivity : ComponentActivity() {
             isAllCaps = false
             setOnClickListener { picker.launch(arrayOf("application/pdf", "image/*")) }
         }
+        val nameButton = Button(this).apply {
+            text = "إضافة اسم على كل الصفحات"
+            isAllCaps = false
+            setOnClickListener { showOverlayNameDialog() }
+        }
         val settingsButton = Button(this).apply {
             text = "إعدادات الطباعة"
             isAllCaps = false
@@ -182,6 +188,7 @@ class PrinterActivity : ComponentActivity() {
         body.addView(classInfo)
         body.addView(card)
         body.addView(choose, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 18 })
+        body.addView(nameButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = 8 })
         previewCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 14, 14, 14); background = roundedBackground(Color.WHITE, 20, Color.rgb(225,232,245), 1); visibility = View.GONE; elevation = 3f }
         val previewTitle = TextView(this).apply { text = "معاينة الملف قبل الطباعة"; textSize = 18f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(Color.rgb(24,55,83)) }
         val previewHint = TextView(this).apply { text = "مرّر يمينًا ويسارًا للتنقل بين صفحات الملف"; textSize = 12f; setTextColor(Color.rgb(95,110,130)); setPadding(0,4,0,10) }
@@ -205,6 +212,7 @@ class PrinterActivity : ComponentActivity() {
         body.addView(note)
         styleButton(scan, Color.rgb(37, 74, 190))
         styleButton(choose, Color.rgb(112, 55, 190))
+        styleButton(nameButton, Color.rgb(196, 112, 35))
         styleButton(settingsButton, Color.rgb(35, 132, 155))
         styleButton(printButton, Color.rgb(13, 145, 104))
         scroll.addView(body)
@@ -421,6 +429,7 @@ class PrinterActivity : ComponentActivity() {
                             for (pageNumber in selectedRange) {
                                 val i = pageNumber - 1
                                 val bitmap = renderPdfPage(renderer, i, displayWidth, (displayWidth * 1.5f).toInt()) ?: continue
+                                drawNameOverlay(bitmap)
                                 runOnUiThread {
                                     val page = LinearLayout(this).apply {
                                         orientation = LinearLayout.VERTICAL
@@ -454,6 +463,7 @@ class PrinterActivity : ComponentActivity() {
                     }
                 } else if (mime.startsWith("image/")) {
                     val bitmap = decodeImage(uri) ?: return@Thread
+                    drawNameOverlay(bitmap)
                     runOnUiThread {
                         val image = ImageView(this).apply { setImageBitmap(bitmap); adjustViewBounds = true; maxHeight = 420; scaleType = ImageView.ScaleType.FIT_CENTER }
                         previewStrip.addView(image, LinearLayout.LayoutParams(220, 260))
@@ -1034,9 +1044,62 @@ class PrinterActivity : ComponentActivity() {
         return page
     }
 
-    // Add only the selected class footer to each source page.
-    // The watermark has been removed completely from Android print output.
+    private fun showOverlayNameDialog() {
+        val input = EditText(this).apply {
+            setSingleLine(true)
+            textSize = 18f
+            hint = "اكتب الاسم الذي سيظهر على كل صفحة"
+            setText(overlayName)
+            setSelection(text.length)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 12, 28, 4)
+            addView(input, LinearLayout.LayoutParams(-1, -2))
+            addView(TextView(this@PrinterActivity).apply {
+                text = "سيظهر الاسم كعلامة مائية خفيفة في منتصف كل صفحة، وستراه في المعاينة قبل الطباعة."
+                textSize = 13f
+                setTextColor(Color.rgb(90, 105, 120))
+                setPadding(0, 10, 0, 0)
+            })
+        }
+        AlertDialog.Builder(this)
+            .setTitle("إضافة اسم على جميع الصفحات")
+            .setView(box)
+            .setPositiveButton("معاينة الاسم") { _, _ ->
+                overlayName = input.text.toString().trim()
+                status.text = if (overlayName.isBlank()) "تم إلغاء الاسم من الصفحات" else "الاسم المضاف: $overlayName"
+                renderSelectedPreview()
+            }
+            .setNeutralButton("إزالة الاسم") { _, _ ->
+                overlayName = ""
+                status.text = "تمت إزالة الاسم من الصفحات"
+                renderSelectedPreview()
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun drawNameOverlay(bitmap: Bitmap) {
+        val label = overlayName.trim()
+        if (label.isBlank()) return
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(80, 80, 80)
+            alpha = 48
+            textAlign = Paint.Align.CENTER
+            textSize = min(bitmap.width * 0.075f, 190f)
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        }
+        canvas.save()
+        canvas.rotate(-24f, bitmap.width / 2f, bitmap.height / 2f)
+        canvas.drawText(label, bitmap.width / 2f, bitmap.height / 2f, paint)
+        canvas.restore()
+    }
+
+    // Add the selected name watermark and class footer to every printed page.
     private fun addPrintMark(bitmap: Bitmap) {
+        drawNameOverlay(bitmap)
         val canvas = Canvas(bitmap)
         val centerX = bitmap.width / 2f
         val footerText = "الفصل: $classLabel"
