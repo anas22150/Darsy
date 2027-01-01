@@ -1,4 +1,5 @@
 name: Build Darsy-Print APK v1.2
+# Rebuild from the complete integrated source after printer defaults update.
 
 on:
   workflow_dispatch:
