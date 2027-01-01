@@ -1096,6 +1096,7 @@ class PrinterActivity : ComponentActivity() {
         command("\u001b*t300R") // Source raster resolution = 300 dpi
         command("\u001b*t${destinationWidth}H") // Destination raster width in decipoints
         command("\u001b*t${destinationHeight}V") // Destination raster height in decipoints
+        if (scaledToPage) command("\u001b*r1U") // Explicit single-plane black/white palette for scaled front raster
         command("\u001b*r0F") // Raster presentation mode
         command("\u001b*r${width}S") // Source raster width
         command("\u001b*r${height}T") // Source raster height
