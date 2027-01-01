@@ -54,6 +54,7 @@ class PrinterActivity : ComponentActivity() {
     private var delayBetweenPagesSeconds = 0
     private var pagesPerSheet = 1
     private var mergeLandscape = false
+    private var smartExamLayout = false
     private val printers = mutableListOf<String>()
     private var selectedPrinter: String? = null
     private val selectedUris = mutableListOf<Uri>()
@@ -220,11 +221,12 @@ class PrinterActivity : ComponentActivity() {
             4 -> "4 صفحات في الورقة"
             else -> "بدون دمج"
         } + if (pagesPerSheet > 1) (if (mergeLandscape) " - بالعرض" else " - بالطول") else ""
-        return "النسخ: $copies | الترتيب: " + (if (collateCopies) "مُجمّع" else "غير مُجمّع") + " | $duplex\nدمج الصفحات: $merge\nمصدر الورق: $source | النوع: $media | الكثافة: $darkness\nالمهلة بين كل ورقة: $delay"
+        val smart = if (smartExamLayout) "توزيع الامتحان الذكي: مفعّل" else "توزيع الامتحان الذكي: متوقف"
+        return "النسخ: $copies | الترتيب: " + (if (collateCopies) "مُجمّع" else "غير مُجمّع") + " | $duplex\nدمج الصفحات: $merge\n$smart\nمصدر الورق: $source | النوع: $media | الكثافة: $darkness\nالمهلة بين كل ورقة: $delay"
     }
 
     private fun showPrintSettings() {
-        val options = arrayOf("🔢  ترتيب النسخ", "📄  الطباعة على الوجهين", "🧮  عدد النسخ", "🗂️  دمج الصفحات", "📥  مصدر الورق", "📃  نوع الورق", "🎚️  كثافة الطباعة", "⏱️  المهلة بين كل ورقة")
+        val options = arrayOf("🔢  ترتيب النسخ", "📄  الطباعة على الوجهين", "🧮  عدد النسخ", "🗂️  دمج الصفحات", "📥  مصدر الورق", "📃  نوع الورق", "🎚️  كثافة الطباعة", "⏱️  المهلة بين كل ورقة", "🧩  توزيع الامتحان الذكي")
         AlertDialog.Builder(this).setTitle("إعدادات الطباعة").setItems(options) { _, which ->
             when (which) {
                 0 -> chooseSetting("ترتيب النسخ", arrayOf("مُجمّع: 1، 2، 3... ثم تكرار المجموعة", "غير مُجمّع: تكرار كل صفحة"), if (collateCopies) 0 else 1) { collateCopies = it == 0 }
@@ -253,6 +255,7 @@ class PrinterActivity : ComponentActivity() {
                         delayBetweenPagesSeconds = seconds[it]
                     }
                 }
+                8 -> chooseSetting("توزيع الامتحان الذكي", arrayOf("إيقاف - الطباعة العادية", "تشغيل - توزيع صفحات كل طالب على الوجه والظهر"), if (smartExamLayout) 1 else 0) { smartExamLayout = it == 1 }
             }
         }.show()
     }
@@ -692,6 +695,10 @@ class PrinterActivity : ComponentActivity() {
             return
         }
         val jobs = selectedUris.toList()
+        if (smartExamLayout) {
+            printSmartExam(host, jobs)
+            return
+        }
         printButton.isEnabled = false
         status.text = "جاري تجهيز ${jobs.size} ملف وإرسال جميع الصفحات إلى $host..."
         Thread {
@@ -790,6 +797,134 @@ class PrinterActivity : ComponentActivity() {
         }.start()
     }
 
+    // Smart exam imposition: landscape A4 split into two portrait half-pages.
+    // 1-2 page exams: two students share one sheet; 3+ pages: one student per sheet.
+    // Page order per sheet: front-left, back-left, front-right, back-right.
+    private fun composeHalfSheet(left: Bitmap?, right: Bitmap?): Bitmap {
+        val sheet = Bitmap.createBitmap(3508, 2480, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(sheet)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        val cellWidth = 1754
+        fun drawCell(page: Bitmap?, x: Int) {
+            if (page == null || page.isRecycled) return
+            val scale = min(cellWidth.toFloat() / page.width, 2480f / page.height)
+            val w = (page.width * scale).toInt()
+            val h = (page.height * scale).toInt()
+            val left = x + (cellWidth - w) / 2
+            val top = (2480 - h) / 2
+            canvas.drawBitmap(page, null, Rect(left, top, left + w, top + h), paint)
+        }
+        drawCell(left, 0)
+        drawCell(right, cellWidth)
+        return sheet
+    }
+
+    private fun renderSmartExamPages(jobs: List<Uri>): MutableList<Bitmap> {
+        val pages = mutableListOf<Bitmap>()
+        try {
+            jobs.forEachIndexed { fileIndex, uri ->
+                val name = queryName(uri)
+                val mime = contentResolver.getType(uri) ?: if (name.lowercase().endsWith(".pdf")) "application/pdf" else "image/*"
+                if (mime.contains("pdf") || name.lowercase().endsWith(".pdf")) {
+                    val descriptor = contentResolver.openFileDescriptor(uri, "r") ?: error("تعذر فتح ملف PDF: $name")
+                    descriptor.use { pfd ->
+                        PdfRenderer(pfd).use { renderer ->
+                            if (renderer.pageCount <= 0) error("ملف PDF فارغ: $name")
+                            val range = pdfPageRanges[uri.toString()] ?: (1..renderer.pageCount)
+                            for (number in range) {
+                                runOnUiThread { status.text = "تجهيز صفحات الامتحان: ملف ${fileIndex + 1}/${jobs.size} - صفحة $number..." }
+                                renderer.openPage(number - 1).use { page ->
+                                    val bitmap = Bitmap.createBitmap(2480, 3508, Bitmap.Config.ARGB_8888)
+                                    try {
+                                        Canvas(bitmap).drawColor(Color.WHITE)
+                                        val margin = 55f
+                                        val scale = min((2480f - margin * 2f) / page.width, 3508f / page.height)
+                                        val w = (page.width * scale).toInt()
+                                        val h = (page.height * scale).toInt()
+                                        val left = (2480 - w) / 2
+                                        val top = (3508 - h) / 2
+                                        page.render(bitmap, Rect(left, top, left + w, top + h), null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                                        addPrintMark(bitmap)
+                                        pages.add(bitmap)
+                                    } catch (e: Exception) { bitmap.recycle(); throw e }
+                                }
+                            }
+                        }
+                    }
+                } else if (mime.startsWith("image/")) {
+                    val source = decodeImage(uri) ?: error("تعذر قراءة الصورة: $name")
+                    val page = try { makeA4Page(source) } finally { source.recycle() }
+                    addPrintMark(page)
+                    pages.add(page)
+                } else error("نوع الملف غير مدعوم: $name")
+            }
+            if (pages.isEmpty()) error("لا توجد صفحات صالحة للطباعة")
+            return pages
+        } catch (e: Exception) { pages.forEach { if (!it.isRecycled) it.recycle() }; throw e }
+    }
+
+    private fun printSmartExam(host: String, jobs: List<Uri>) {
+        printButton.isEnabled = false
+        status.text = "جاري تحليل الامتحان وتجهيز توزيع الطلاب..."
+        Thread {
+            var sourcePages: MutableList<Bitmap> = mutableListOf()
+            try {
+                sourcePages = renderSmartExamPages(jobs)
+                val pageCount = sourcePages.size
+                val sheetsPerStudent = if (pageCount <= 2) 1 else (pageCount + 3) / 4
+                val physicalSheets = if (pageCount <= 2) (copies + 1) / 2 else copies * sheetsPerStudent
+                Socket().use { socket ->
+                    socket.connect(InetSocketAddress(host, 9100), 8000)
+                    socket.soTimeout = 30000
+                    val output = BufferedOutputStream(socket.getOutputStream(), 256 * 1024)
+                    output.write(byteArrayOf(0x1b, 0x45))
+                    output.write(("\u001b&l" + (if (collateCopies) 1 else copies) + "X").toByteArray(Charsets.US_ASCII))
+                    val effectiveDuplex = if (duplexMode == 0) 1 else duplexMode
+                    output.write(("\u001b&l" + effectiveDuplex + "S").toByteArray(Charsets.US_ASCII))
+                    output.write(("\u001b&l" + paperSource + "H").toByteArray(Charsets.US_ASCII))
+                    output.write(("\u001b&l" + mediaType + "M").toByteArray(Charsets.US_ASCII))
+                    output.flush()
+                    var sent = 0L
+                    val totalSides = physicalSheets.toLong() * 2L
+                    if (pageCount <= 2) {
+                        var student = 0
+                        while (student < copies) {
+                            val front = composeHalfSheet(sourcePages[0], sourcePages[0])
+                            val back = composeHalfSheet(if (pageCount == 2) sourcePages[1] else null, if (pageCount == 2) sourcePages[1] else null)
+                            try {
+                                sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
+                                sendBitmapAsPcl(output, back, darknessThreshold, true); sent++
+                            } finally { front.recycle(); back.recycle() }
+                            student += 2
+                            pauseBetweenPages(sent, totalSides)
+                        }
+                    } else {
+                        for (student in 0 until copies) {
+                            var offset = 0
+                            while (offset < pageCount) {
+                                val front = composeHalfSheet(sourcePages.getOrNull(offset), sourcePages.getOrNull(offset + 2))
+                                val back = composeHalfSheet(sourcePages.getOrNull(offset + 1), sourcePages.getOrNull(offset + 3))
+                                try {
+                                    sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
+                                    sendBitmapAsPcl(output, back, darknessThreshold, true); sent++
+                                } finally { front.recycle(); back.recycle() }
+                                offset += 4
+                                pauseBetweenPages(sent, totalSides)
+                            }
+                        }
+                    }
+                    output.write(byteArrayOf(0x1b, 0x45)); output.flush()
+                    runOnUiThread { status.text = "اكتمل توزيع الامتحان.\\nعدد صفحات الامتحان: $pageCount\\nعدد الطلاب: $copies\\nالورق المقدر: $physicalSheets ورقة A4\\nتم إرسال $sent وجهًا/ظهرًا." }
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "توقفت الطباعة الذكية: ${e.message ?: "تحقق من الاتصال"}" }
+            } finally {
+                sourcePages.forEach { if (!it.isRecycled) it.recycle() }
+                runOnUiThread { printButton.isEnabled = selectedPrinter != null && selectedUris.isNotEmpty() }
+            }
+        }.start()
+    }
     private fun countPages(jobs: List<Uri>): Int {
         var count = 0
         jobs.forEach { uri ->
