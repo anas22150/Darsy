@@ -919,7 +919,7 @@ class PrinterActivity : ComponentActivity() {
                             val back = composeHalfSheet(secondPage, secondPage)
                             val correctedBack = orientSmartExamBack(back)
                             try {
-                                sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
+                                sendBitmapAsPcl(output, front, darknessThreshold, true, scaledToPage = true); sent++
                                 sendBitmapAsPcl(output, correctedBack, darknessThreshold, true); sent++
                             } finally { front.recycle(); back.recycle(); correctedBack.recycle(); firstPage.recycle(); secondPage?.recycle() }
                             student += 2
@@ -1075,7 +1075,7 @@ class PrinterActivity : ComponentActivity() {
         return sheet
     }
 
-    private fun sendBitmapAsPcl(output: BufferedOutputStream, bitmap: Bitmap, threshold: Int, landscape: Boolean = false) {
+    private fun sendBitmapAsPcl(output: BufferedOutputStream, bitmap: Bitmap, threshold: Int, landscape: Boolean = false, scaledToPage: Boolean = false) {
         val width = bitmap.width
         val height = bitmap.height
         fun command(value: String) { output.write(value.toByteArray(Charsets.US_ASCII)) }
@@ -1099,7 +1099,7 @@ class PrinterActivity : ComponentActivity() {
         command("\u001b*r0F") // Raster presentation mode
         command("\u001b*r${width}S") // Source raster width
         command("\u001b*r${height}T") // Source raster height
-        command("\u001b*r0A") // Start raster graphics at logical page left
+        command(if (scaledToPage) "\u001b*r2A" else "\u001b*r0A") // Front-side smart layout uses explicit destination scaling; other paths remain unchanged
         command("\u001b*b0M") // Unencoded raster rows
 
         val pixels = IntArray(width)
