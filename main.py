@@ -1118,6 +1118,12 @@ def main(page: ft.Page):
             annual = db.get_year_payment_summary(year)
             monthly_stats = db.get_monthly_payment_stats(year)
             month_data = next((x for x in monthly_stats if int(x['month']) == month), {"amount": 0, "payment_count": 0})
+            # Expected monthly collection is the sum of each currently registered student's monthly fee.
+            expected_amount = sum(float(student.get("fee", 0) or 0) for student in students)
+            collected_amount = float(month_data.get("amount", 0) or 0)
+            collection_ratio = min(collected_amount / expected_amount, 1.0) if expected_amount > 0 else 0
+            remaining_amount = max(expected_amount - collected_amount, 0)
+            over_collection = max(collected_amount - expected_amount, 0)
             report_body.controls.clear()
             report_body.controls.extend([
                 ft.Container(content=ft.Text(ar(f"تقرير {MONTHS[month-1]} {year}"), size=17, weight=ft.FontWeight.BOLD, color=BLUE), bgcolor="#DBEAFE", padding=13, border_radius=12),
@@ -1131,6 +1137,35 @@ def main(page: ft.Page):
                     ft.ProgressBar(value=percentage / 100 if students else 0, color=GREEN, bgcolor="#FEE2E2", bar_height=13),
                     ft.Text(ar(f"عدد عمليات الدفع: {month_data.get('payment_count', 0)} • إجمالي المحصل: {float(month_data.get('amount', 0) or 0):,.0f} جنيه"), size=11, color=TEXT_MUTED),
                 ], spacing=9), bgcolor=CARD_BG, padding=14, border_radius=14),
+                ft.Container(content=ft.Column([
+                    ft.Text(ar("مقارنة التحصيل الشهري"), size=15, weight=ft.FontWeight.BOLD, color=TEXT_DARK),
+                    ft.Row([
+                        ft.Container(content=ft.Column([
+                            ft.Icon(ft.Icons.ACCOUNT_BALANCE_WALLET, color=BLUE, size=23),
+                            ft.Text(ar(f"{expected_amount:,.2f} جنيه"), size=17, weight=ft.FontWeight.BOLD, color=BLUE),
+                            ft.Text(ar("المبلغ المراد تحصيله"), size=11, color=TEXT_MUTED, text_align=ft.TextAlign.CENTER),
+                        ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=5),
+                        bgcolor="#EFF6FF", padding=12, border_radius=12, expand=True),
+                        ft.Container(content=ft.Column([
+                            ft.Icon(ft.Icons.PAYMENTS, color=GREEN, size=23),
+                            ft.Text(ar(f"{collected_amount:,.2f} جنيه"), size=17, weight=ft.FontWeight.BOLD, color=GREEN),
+                            ft.Text(ar("المبلغ الذي تم تحصيله"), size=11, color=TEXT_MUTED, text_align=ft.TextAlign.CENTER),
+                        ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=5),
+                        bgcolor="#ECFDF5", padding=12, border_radius=12, expand=True),
+                    ], spacing=8),
+                    ft.Row([
+                        ft.Text(ar("نسبة تحصيل المبلغ المستهدف"), size=11, color=TEXT_MUTED),
+                        ft.Text(ar(f"{(collected_amount / expected_amount * 100) if expected_amount > 0 else 0:.1f}%"), size=12, weight=ft.FontWeight.BOLD, color=GREEN),
+                    ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+                    ft.ProgressBar(value=collection_ratio, color=GREEN, bgcolor="#DBEAFE", bar_height=12),
+                    ft.Text(
+                        ar((f"المتبقي للتحصيل: {remaining_amount:,.2f} جنيه" if remaining_amount > 0 else
+                            f"تم تحصيل المستهدف بالكامل، وزيادة {over_collection:,.2f} جنيه" if over_collection > 0 else
+                            "تم تحصيل المبلغ المستهدف بالكامل")),
+                        size=12, weight=ft.FontWeight.BOLD,
+                        color=AMBER if remaining_amount > 0 else GREEN,
+                    ),
+                ], spacing=10), bgcolor=CARD_BG, padding=14, border_radius=14),
             ])
 
             # Breakdown by grade for the selected month
