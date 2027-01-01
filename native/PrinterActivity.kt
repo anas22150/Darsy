@@ -224,7 +224,7 @@ class PrinterActivity : ComponentActivity() {
     }
 
     private fun showPrintSettings() {
-        val options = arrayOf("ترتيب النسخ", "الطباعة على الوجهين", "عدد النسخ", "دمج الصفحات", "مصدر الورق", "نوع الورق", "كثافة الطباعة", "المهلة بين كل ورقة")
+        val options = arrayOf("🔢  ترتيب النسخ", "📄  الطباعة على الوجهين", "🧮  عدد النسخ", "🗂️  دمج الصفحات", "📥  مصدر الورق", "📃  نوع الورق", "🎚️  كثافة الطباعة", "⏱️  المهلة بين كل ورقة")
         AlertDialog.Builder(this).setTitle("إعدادات الطباعة").setItems(options) { _, which ->
             when (which) {
                 0 -> chooseSetting("ترتيب النسخ", arrayOf("مُجمّع: 1، 2، 3... ثم تكرار المجموعة", "غير مُجمّع: تكرار كل صفحة"), if (collateCopies) 0 else 1) { collateCopies = it == 0 }
@@ -652,7 +652,10 @@ class PrinterActivity : ComponentActivity() {
         if (intent == null) return
         if (intent.data?.scheme == "darsyprint") {
             classLabel = intent.data?.getQueryParameter("grade")?.takeIf { it.isNotBlank() } ?: "كل الفصول"
-            classInfo.text = "الفصل المحدد: $classLabel"
+            val requestedCopies = intent.data?.getQueryParameter("copies")?.toIntOrNull()
+            if (requestedCopies != null && requestedCopies > 0) copies = requestedCopies
+            settingsSummary.text = printSettingsText()
+            classInfo.text = "الفصل المحدد: $classLabel\nعدد النسخ الافتراضي: $copies"
             status.text = "اختر ملفات PDF أو الصور، وسيُضاف اسم الفصل والعلامة المائية تلقائيًا."
             return
         }
