@@ -856,10 +856,10 @@ class PrinterActivity : ComponentActivity() {
         val centerY = bitmap.height / 2f
 
         val watermark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(105, 125, 145)
-            alpha = 20
+            color = Color.rgb(35, 55, 85)
+            alpha = 150
             textAlign = Paint.Align.CENTER
-            textSize = bitmap.width * 0.041f
+            textSize = bitmap.width * 0.052f
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         }
         canvas.save()
