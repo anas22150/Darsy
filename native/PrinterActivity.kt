@@ -270,7 +270,7 @@ class PrinterActivity : ComponentActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 12, 24, 4)
-            addView(TextView(this@MainActivity).apply {
+            addView(TextView(this@PrinterActivity).apply {
                 text = "اكتب العدد المطلوب. لا يوجد حد 200 داخل التطبيق."
                 textSize = 14f
                 setTextColor(Color.rgb(70, 85, 110))
