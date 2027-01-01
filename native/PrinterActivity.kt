@@ -211,7 +211,7 @@ class PrinterActivity : ComponentActivity() {
     }
 
     private fun printSettingsText(): String {
-        val duplex = when (duplexMode) { 1 -> "وجهين - الحافة الطويلة"; 2 -> "وجهين - الحافة القصيرة"; else -> "وجه واحد" }
+        val duplex = if (smartExamLayout && duplexMode == 0) "وجهين - الحافة الطويلة (تلقائي)" else when (duplexMode) { 1 -> "وجهين - الحافة الطويلة"; 2 -> "وجهين - الحافة القصيرة"; else -> "وجه واحد" }
         val source = if (paperSource == 4) "الدرج 1" else "تلقائي"
         val media = when (mediaType) { 4 -> "ورق ثقيل"; 6 -> "كرتون"; 7 -> "ورق ترويسة"; 8 -> "ظروف"; 9 -> "ورق خشن"; else -> "ورق عادي" }
         val darkness = when (darknessThreshold) { 120 -> "فاتح"; 165 -> "متوسط"; else -> "داكن" }
