@@ -23,6 +23,7 @@ import android.widget.LinearLayout
 import android.widget.ImageView
 import android.text.InputType
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -64,6 +65,9 @@ class PrinterActivity : ComponentActivity() {
     private var selectedName: String = "document"
     private var classLabel: String = "كل الفصول"
     private var overlayName: String = ""
+    private var overlayX: Float = 0.5f
+    private var overlayY: Float = 0.5f
+    private var overlayAlpha: Int = 48
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             selectedUris.clear()
@@ -1052,23 +1056,50 @@ class PrinterActivity : ComponentActivity() {
             setText(overlayName)
             setSelection(text.length)
         }
+        val xLabel = TextView(this).apply { textSize = 14f; setTextColor(Color.rgb(55, 75, 95)) }
+        val xBar = SeekBar(this).apply { max = 100; progress = (overlayX * 100).toInt() }
+        val yLabel = TextView(this).apply { textSize = 14f; setTextColor(Color.rgb(55, 75, 95)) }
+        val yBar = SeekBar(this).apply { max = 100; progress = (overlayY * 100).toInt() }
+        val alphaLabel = TextView(this).apply { textSize = 14f; setTextColor(Color.rgb(55, 75, 95)) }
+        val alphaBar = SeekBar(this).apply { max = 100; progress = (overlayAlpha * 100f / 255f).toInt() }
+        xLabel.text = "الموضع الأفقي: \${xBar.progress}%"
+        yLabel.text = "الموضع الرأسي: \${yBar.progress}%"
+        alphaLabel.text = "الشفافية: \${alphaBar.progress}%"
+        xBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { overlayX = value / 100f; xLabel.text = "الموضع الأفقي: $value%" }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
+        yBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { overlayY = value / 100f; yLabel.text = "الموضع الرأسي: $value%" }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
+        alphaBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { overlayAlpha = (value * 255f / 100f).toInt(); alphaLabel.text = "الشفافية: $value%" }
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) {}
+        })
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 12, 28, 4)
+            setPadding(28, 8, 28, 4)
             addView(input, LinearLayout.LayoutParams(-1, -2))
+            addView(xLabel); addView(xBar, LinearLayout.LayoutParams(-1, -2))
+            addView(yLabel); addView(yBar, LinearLayout.LayoutParams(-1, -2))
+            addView(alphaLabel); addView(alphaBar, LinearLayout.LayoutParams(-1, -2))
             addView(TextView(this@PrinterActivity).apply {
-                text = "سيظهر الاسم كعلامة مائية خفيفة في منتصف كل صفحة، وستراه في المعاينة قبل الطباعة."
+                text = "حرّك المؤشرين الأفقي والرأسي لتحديد مكان الاسم، واضبط الشفافية، ثم اعرض المعاينة قبل الطباعة."
                 textSize = 13f
                 setTextColor(Color.rgb(90, 105, 120))
-                setPadding(0, 10, 0, 0)
+                setPadding(0, 8, 0, 0)
             })
         }
         AlertDialog.Builder(this)
-            .setTitle("إضافة اسم على جميع الصفحات")
-            .setView(box)
+            .setTitle("إعداد الاسم على جميع الصفحات")
+            .setView(ScrollView(this).apply { addView(box) })
             .setPositiveButton("معاينة الاسم") { _, _ ->
                 overlayName = input.text.toString().trim()
-                status.text = if (overlayName.isBlank()) "تم إلغاء الاسم من الصفحات" else "الاسم المضاف: $overlayName"
+                status.text = if (overlayName.isBlank()) "تم إلغاء الاسم من الصفحات" else "تم تحديث الاسم ومكانه وشفافيته"
                 renderSelectedPreview()
             }
             .setNeutralButton("إزالة الاسم") { _, _ ->
@@ -1082,11 +1113,11 @@ class PrinterActivity : ComponentActivity() {
 
     private fun drawNameOverlay(bitmap: Bitmap) {
         val label = overlayName.trim()
-        if (label.isBlank()) return
+        if (label.isBlank() || overlayAlpha <= 0) return
         val canvas = Canvas(bitmap)
         val textPaint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(80, 80, 80)
-            alpha = 48
+            alpha = overlayAlpha.coerceIn(0, 255)
             textSize = min(bitmap.width * 0.075f, 190f)
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         }
@@ -1097,9 +1128,11 @@ class PrinterActivity : ComponentActivity() {
             .setIncludePad(false)
             .setMaxLines(1)
             .build()
+        val centerX = bitmap.width * overlayX.coerceIn(0f, 1f)
+        val centerY = bitmap.height * overlayY.coerceIn(0f, 1f)
         canvas.save()
-        canvas.rotate(-24f, bitmap.width / 2f, bitmap.height / 2f)
-        canvas.translate((bitmap.width - layout.width) / 2f, (bitmap.height - layout.height) / 2f)
+        canvas.rotate(-24f, centerX, centerY)
+        canvas.translate(centerX - layout.width / 2f, centerY - layout.height / 2f)
         layout.draw(canvas)
         canvas.restore()
     }
