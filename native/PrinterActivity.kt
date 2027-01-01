@@ -822,6 +822,18 @@ class PrinterActivity : ComponentActivity() {
         return sheet
     }
 
+    // Rotate the reverse side so the duplex sheet is upright after the landscape flip.
+    private fun orientSmartExamBack(bitmap: Bitmap): Bitmap {
+        val corrected = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(corrected)
+        canvas.drawColor(Color.WHITE)
+        canvas.save()
+        canvas.rotate(180f, bitmap.width / 2f, bitmap.height / 2f)
+        canvas.drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        canvas.restore()
+        return corrected
+    }
+
     private fun renderSmartExamPages(jobs: List<Uri>): MutableList<File> {
         val pages = mutableListOf<File>()
         val cacheFolder = File(cacheDir, "smart_exam_${System.currentTimeMillis()}").apply { mkdirs() }
@@ -905,10 +917,11 @@ class PrinterActivity : ComponentActivity() {
                             val secondPage = if (pageCount == 2) BitmapFactory.decodeFile(sourcePages[1].absolutePath) ?: error("تعذر قراءة الصفحة الثانية") else null
                             val front = composeHalfSheet(firstPage, firstPage)
                             val back = composeHalfSheet(secondPage, secondPage)
+                            val correctedBack = orientSmartExamBack(back)
                             try {
                                 sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
-                                sendBitmapAsPcl(output, back, darknessThreshold, true); sent++
-                            } finally { front.recycle(); back.recycle(); firstPage.recycle(); secondPage?.recycle() }
+                                sendBitmapAsPcl(output, correctedBack, darknessThreshold, true); sent++
+                            } finally { front.recycle(); back.recycle(); correctedBack.recycle(); firstPage.recycle(); secondPage?.recycle() }
                             student += 2
                             pauseBetweenPages(sent, totalSides)
                         }
@@ -923,10 +936,11 @@ class PrinterActivity : ComponentActivity() {
                                 val p4 = load(offset + 3)
                                 val front = composeHalfSheet(p1, p3)
                                 val back = composeHalfSheet(p2, p4)
+                                val correctedBack = orientSmartExamBack(back)
                                 try {
                                     sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
-                                    sendBitmapAsPcl(output, back, darknessThreshold, true); sent++
-                                } finally { front.recycle(); back.recycle(); p1?.recycle(); p2?.recycle(); p3?.recycle(); p4?.recycle() }
+                                    sendBitmapAsPcl(output, correctedBack, darknessThreshold, true); sent++
+                                } finally { front.recycle(); back.recycle(); correctedBack.recycle(); p1?.recycle(); p2?.recycle(); p3?.recycle(); p4?.recycle() }
                                 offset += 4
                                 pauseBetweenPages(sent, totalSides)
                             }
@@ -1011,9 +1025,9 @@ class PrinterActivity : ComponentActivity() {
 
         val watermark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(35, 55, 85)
-            alpha = 150
+            alpha = 48
             textAlign = Paint.Align.CENTER
-            textSize = bitmap.width * 0.052f
+            textSize = bitmap.width * 0.044f
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         }
         canvas.save()
