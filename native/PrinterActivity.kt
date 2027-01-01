@@ -816,6 +816,14 @@ class PrinterActivity : ComponentActivity() {
         }
         drawCell(left, 0)
         drawCell(right, cellWidth)
+        // Exact A4 split/cut guide: centered at x = 1754 px, spanning the full sheet height.
+        val cutLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(90, 90, 90)
+            style = Paint.Style.STROKE
+            strokeWidth = 5f
+            pathEffect = android.graphics.DashPathEffect(floatArrayOf(24f, 18f), 0f)
+        }
+        canvas.drawLine(cellWidth.toFloat(), 0f, cellWidth.toFloat(), 2480f, cutLinePaint)
         return sheet
     }
 
