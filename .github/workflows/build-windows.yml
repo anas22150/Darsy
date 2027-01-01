@@ -36,14 +36,24 @@ jobs:
           cache: true
 
       - name: Install Python dependencies
+        shell: pwsh
         run: |
+          chcp 65001
+          $env:PYTHONUTF8 = "1"
+          $env:PYTHONIOENCODING = "utf-8"
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
       - name: Build Windows application
+        shell: pwsh
         env:
           FLET_CLI_NO_RICH_OUTPUT: "1"
-        run: flet build windows --module-name desktop_main --verbose
+          PYTHONUTF8: "1"
+          PYTHONIOENCODING: "utf-8"
+          TERM: "dumb"
+        run: |
+          chcp 65001
+          flet build windows --module-name desktop_main --verbose
 
       - name: Verify Windows build output
         shell: pwsh
