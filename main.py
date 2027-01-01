@@ -962,11 +962,27 @@ def main(page: ft.Page):
             result_box.visible = True
             page.update()
 
+        def students_in_selected_grade():
+            selected = grade_dd.value or "كل الصفوف"
+            all_students = db.get_all_students()
+            if selected == "كل الصفوف":
+                return len(all_students)
+            return sum(1 for student in all_students if str(student.get("year") or "") == str(selected))
+
+        def update_grade_count(e=None):
+            count = students_in_selected_grade()
+            copies_info.value = ar(f"عدد طلاب الصف: {count} — سيتم ضبط عدد النسخ تلقائيًا على {count}")
+            page.update()
+
+        copies_info = ft.Text(ar(f"عدد طلاب الصف: {students_in_selected_grade()} — سيتم ضبط عدد النسخ تلقائيًا على {students_in_selected_grade()}"), size=12, color=BLUE, weight=ft.FontWeight.BOLD)
+        grade_dd.on_change = update_grade_count
+
         async def open_native_print(e):
             selected_grade = grade_dd.value or "كل الفصول"
             if selected_grade == "كل الصفوف":
                 selected_grade = "كل الفصول"
-            target_url = f"darsyprint://print?grade={quote(str(selected_grade), safe='')}"
+            default_copies = max(1, students_in_selected_grade())
+            target_url = f"darsyprint://print?grade={quote(str(selected_grade), safe='')}&copies={default_copies}"
             try:
                 await ft.UrlLauncher().launch_url(
                     target_url,
@@ -1020,7 +1036,7 @@ def main(page: ft.Page):
         filter_card = ft.Container(
             content=ft.Column([
                 section_label("1", "تحديد الطلاب", "اختَر الصف وحالة الدفع المطلوبة"),
-                grade_dd, status_dd,
+                grade_dd, copies_info, status_dd,
             ], spacing=13),
             bgcolor=CARD_BG, padding=16, border_radius=18,
         )
