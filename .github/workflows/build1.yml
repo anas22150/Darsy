@@ -1,0 +1,46 @@
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    # ... (نفس الخطوات الحالية لبناء الـ APK) ...
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Darsy source ZIP
+        shell: bash
+        run: |
+          # ... (نفس خطوات فك الـ zip) ...
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install Flet
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "flet==1.1.2"
+          python -m pip install -r darsy_source/requirements.txt
+
+      - name: Build Windows App
+        shell: bash
+        working-directory: darsy_source
+        run: |
+          flet build windows --verbose
+
+      - name: Prepare named artifact
+        shell: bash
+        run: |
+          # النسخة الناتجة بتكون مجلد كامل مش ملف واحد
+          # هنرفع المجلد كله كـ artifact
+          ls -lh darsy_source/build/windows/
+
+      - name: Upload Windows App
+        uses: actions/upload-artifact@v4
+        with:
+          name: Darsy-Windows
+          path: darsy_source/build/windows/
+          if-no-files-found: error
