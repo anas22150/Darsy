@@ -28,6 +28,8 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import java.io.BufferedOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -820,8 +822,17 @@ class PrinterActivity : ComponentActivity() {
         return sheet
     }
 
-    private fun renderSmartExamPages(jobs: List<Uri>): MutableList<Bitmap> {
-        val pages = mutableListOf<Bitmap>()
+    private fun renderSmartExamPages(jobs: List<Uri>): MutableList<File> {
+        val pages = mutableListOf<File>()
+        val cacheFolder = File(cacheDir, "smart_exam_${System.currentTimeMillis()}").apply { mkdirs() }
+        fun storePage(bitmap: Bitmap) {
+            val target = File(cacheFolder, "page_${pages.size + 1}.png")
+            FileOutputStream(target).use { stream ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) error("تعذر حفظ صفحة مؤقتة")
+            }
+            pages.add(target)
+            bitmap.recycle()
+        }
         try {
             jobs.forEachIndexed { fileIndex, uri ->
                 val name = queryName(uri)
@@ -846,7 +857,7 @@ class PrinterActivity : ComponentActivity() {
                                         val top = (3508 - h) / 2
                                         page.render(bitmap, Rect(left, top, left + w, top + h), null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                                         addPrintMark(bitmap)
-                                        pages.add(bitmap)
+                                        storePage(bitmap)
                                     } catch (e: Exception) { bitmap.recycle(); throw e }
                                 }
                             }
@@ -856,19 +867,19 @@ class PrinterActivity : ComponentActivity() {
                     val source = decodeImage(uri) ?: error("تعذر قراءة الصورة: $name")
                     val page = try { makeA4Page(source) } finally { source.recycle() }
                     addPrintMark(page)
-                    pages.add(page)
+                    storePage(page)
                 } else error("نوع الملف غير مدعوم: $name")
             }
             if (pages.isEmpty()) error("لا توجد صفحات صالحة للطباعة")
             return pages
-        } catch (e: Exception) { pages.forEach { if (!it.isRecycled) it.recycle() }; throw e }
+        } catch (e: Exception) { pages.forEach { it.delete() }; pages.firstOrNull()?.parentFile?.deleteRecursively(); throw e }
     }
 
     private fun printSmartExam(host: String, jobs: List<Uri>) {
         printButton.isEnabled = false
         status.text = "جاري تحليل الامتحان وتجهيز توزيع الطلاب..."
         Thread {
-            var sourcePages: MutableList<Bitmap> = mutableListOf()
+            var sourcePages: MutableList<File> = mutableListOf()
             try {
                 sourcePages = renderSmartExamPages(jobs)
                 val pageCount = sourcePages.size
@@ -890,12 +901,14 @@ class PrinterActivity : ComponentActivity() {
                     if (pageCount <= 2) {
                         var student = 0
                         while (student < copies) {
-                            val front = composeHalfSheet(sourcePages[0], sourcePages[0])
-                            val back = composeHalfSheet(if (pageCount == 2) sourcePages[1] else null, if (pageCount == 2) sourcePages[1] else null)
+                            val firstPage = BitmapFactory.decodeFile(sourcePages[0].absolutePath) ?: error("تعذر قراءة الصفحة الأولى")
+                            val secondPage = if (pageCount == 2) BitmapFactory.decodeFile(sourcePages[1].absolutePath) ?: error("تعذر قراءة الصفحة الثانية") else null
+                            val front = composeHalfSheet(firstPage, firstPage)
+                            val back = composeHalfSheet(secondPage, secondPage)
                             try {
                                 sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
                                 sendBitmapAsPcl(output, back, darknessThreshold, true); sent++
-                            } finally { front.recycle(); back.recycle() }
+                            } finally { front.recycle(); back.recycle(); firstPage.recycle(); secondPage?.recycle() }
                             student += 2
                             pauseBetweenPages(sent, totalSides)
                         }
@@ -903,12 +916,17 @@ class PrinterActivity : ComponentActivity() {
                         for (student in 0 until copies) {
                             var offset = 0
                             while (offset < pageCount) {
-                                val front = composeHalfSheet(sourcePages.getOrNull(offset), sourcePages.getOrNull(offset + 2))
-                                val back = composeHalfSheet(sourcePages.getOrNull(offset + 1), sourcePages.getOrNull(offset + 3))
+                                fun load(index: Int): Bitmap? = sourcePages.getOrNull(index)?.let { BitmapFactory.decodeFile(it.absolutePath) ?: error("تعذر قراءة صفحة من ملف التخزين المؤقت") }
+                                val p1 = load(offset)
+                                val p2 = load(offset + 1)
+                                val p3 = load(offset + 2)
+                                val p4 = load(offset + 3)
+                                val front = composeHalfSheet(p1, p3)
+                                val back = composeHalfSheet(p2, p4)
                                 try {
                                     sendBitmapAsPcl(output, front, darknessThreshold, true); sent++
                                     sendBitmapAsPcl(output, back, darknessThreshold, true); sent++
-                                } finally { front.recycle(); back.recycle() }
+                                } finally { front.recycle(); back.recycle(); p1?.recycle(); p2?.recycle(); p3?.recycle(); p4?.recycle() }
                                 offset += 4
                                 pauseBetweenPages(sent, totalSides)
                             }
@@ -920,7 +938,8 @@ class PrinterActivity : ComponentActivity() {
             } catch (e: Exception) {
                 runOnUiThread { status.text = "توقفت الطباعة الذكية: ${e.message ?: "تحقق من الاتصال"}" }
             } finally {
-                sourcePages.forEach { if (!it.isRecycled) it.recycle() }
+                sourcePages.forEach { it.delete() }
+                sourcePages.firstOrNull()?.parentFile?.deleteRecursively()
                 runOnUiThread { printButton.isEnabled = selectedPrinter != null && selectedUris.isNotEmpty() }
             }
         }.start()
