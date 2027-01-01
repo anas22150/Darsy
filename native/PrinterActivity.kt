@@ -1020,21 +1020,28 @@ class PrinterActivity : ComponentActivity() {
     // The watermark alpha is deliberately low so the original document remains readable.
     private fun addPrintMark(bitmap: Bitmap) {
         val canvas = Canvas(bitmap)
-        val centerX = bitmap.width / 2f
-        val centerY = bitmap.height / 2f
-
+        val watermarkText = "أبله ولاء جمعه"
+        // Six medium-opacity marks distributed evenly across every source page.
+        // The monochrome print conversion retains these as a visible light gray.
         val watermark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(35, 55, 85)
-            alpha = 48
+            color = Color.rgb(55, 65, 80)
+            alpha = 105
             textAlign = Paint.Align.CENTER
-            textSize = bitmap.width * 0.044f
+            textSize = bitmap.width * 0.030f
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         }
-        canvas.save()
-        canvas.rotate(-28f, centerX, centerY)
-        canvas.drawText("أبله ولاء جمعه", centerX, centerY, watermark)
-        canvas.restore()
+        val xPositions = floatArrayOf(bitmap.width * 0.27f, bitmap.width * 0.73f)
+        val yPositions = floatArrayOf(bitmap.height * 0.20f, bitmap.height * 0.50f, bitmap.height * 0.80f)
+        for (y in yPositions) {
+            for (x in xPositions) {
+                canvas.save()
+                canvas.rotate(-28f, x, y)
+                canvas.drawText(watermarkText, x, y, watermark)
+                canvas.restore()
+            }
+        }
 
+        val centerX = bitmap.width / 2f
         val footerText = "الفصل: $classLabel"
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(42, 59, 77)
