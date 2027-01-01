@@ -1084,16 +1084,23 @@ class PrinterActivity : ComponentActivity() {
         val label = overlayName.trim()
         if (label.isBlank()) return
         val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val textPaint = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.rgb(80, 80, 80)
             alpha = 48
-            textAlign = Paint.Align.CENTER
             textSize = min(bitmap.width * 0.075f, 190f)
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
         }
+        val layout = android.text.StaticLayout.Builder
+            .obtain(label, 0, label.length, textPaint, (bitmap.width * 0.82f).toInt())
+            .setAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+            .setTextDirection(android.text.TextDirectionHeuristics.RTL)
+            .setIncludePad(false)
+            .setMaxLines(1)
+            .build()
         canvas.save()
         canvas.rotate(-24f, bitmap.width / 2f, bitmap.height / 2f)
-        canvas.drawText(label, bitmap.width / 2f, bitmap.height / 2f, paint)
+        canvas.translate((bitmap.width - layout.width) / 2f, (bitmap.height - layout.height) / 2f)
+        layout.draw(canvas)
         canvas.restore()
     }
 
