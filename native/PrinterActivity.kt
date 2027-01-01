@@ -823,6 +823,18 @@ class PrinterActivity : ComponentActivity() {
     }
 
     // Rotate the reverse side so the duplex sheet is upright after the landscape flip.
+    // Inset only the smart-exam front horizontally, leaving clean outer margins.
+    // The reverse side is intentionally untouched so its known-good alignment stays unchanged.
+    private fun addSmartFrontSideMargins(bitmap: Bitmap): Bitmap {
+        val result = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result)
+        canvas.drawColor(Color.WHITE)
+        val sideMargin = (bitmap.width * 0.045f).toInt()
+        val destination = Rect(sideMargin, 0, bitmap.width - sideMargin, bitmap.height)
+        canvas.drawBitmap(bitmap, null, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+        return result
+    }
+
     private fun orientSmartExamBack(bitmap: Bitmap): Bitmap {
         val corrected = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(corrected)
@@ -915,13 +927,14 @@ class PrinterActivity : ComponentActivity() {
                         while (student < copies) {
                             val firstPage = BitmapFactory.decodeFile(sourcePages[0].absolutePath) ?: error("تعذر قراءة الصفحة الأولى")
                             val secondPage = if (pageCount == 2) BitmapFactory.decodeFile(sourcePages[1].absolutePath) ?: error("تعذر قراءة الصفحة الثانية") else null
-                            val front = composeHalfSheet(firstPage, firstPage)
+                            val composedFront = composeHalfSheet(firstPage, firstPage)
+                            val front = addSmartFrontSideMargins(composedFront)
                             val back = composeHalfSheet(secondPage, secondPage)
                             val correctedBack = orientSmartExamBack(back)
                             try {
                                 sendBitmapAsPcl(output, front, darknessThreshold, true, scaledToPage = true); sent++
                                 sendBitmapAsPcl(output, correctedBack, darknessThreshold, true); sent++
-                            } finally { front.recycle(); back.recycle(); correctedBack.recycle(); firstPage.recycle(); secondPage?.recycle() }
+                            } finally { composedFront.recycle(); front.recycle(); back.recycle(); correctedBack.recycle(); firstPage.recycle(); secondPage?.recycle() }
                             student += 2
                             pauseBetweenPages(sent, totalSides)
                         }
