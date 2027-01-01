@@ -879,7 +879,7 @@ class PrinterActivity : ComponentActivity() {
                     socket.soTimeout = 30000
                     val output = BufferedOutputStream(socket.getOutputStream(), 256 * 1024)
                     output.write(byteArrayOf(0x1b, 0x45))
-                    output.write(("\u001b&l" + (if (collateCopies) 1 else copies) + "X").toByteArray(Charsets.US_ASCII))
+                    output.write("\u001b&l1X".toByteArray(Charsets.US_ASCII))
                     val effectiveDuplex = if (duplexMode == 0) 1 else duplexMode
                     output.write(("\u001b&l" + effectiveDuplex + "S").toByteArray(Charsets.US_ASCII))
                     output.write(("\u001b&l" + paperSource + "H").toByteArray(Charsets.US_ASCII))
